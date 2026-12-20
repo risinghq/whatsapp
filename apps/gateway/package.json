@@ -13,7 +13,7 @@
   "dependencies": {
     "@risinghq/whatsapp": "workspace:*",
     "@whiskeysockets/baileys": "7.2.2",
-    "jimp": "^1.6.1",
+    "jimp": "^2.3.0",
     "zod": "^4.6.7"
   }
 }
