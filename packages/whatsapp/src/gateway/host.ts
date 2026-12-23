@@ -44,12 +44,27 @@ export function createGatewayHost(options: HostOptions): GatewayHost {
   // linked yet starts only once its owner scans the code, which can take
   // minutes, so the caller gets the gateway at once and reads its state from
   // status(). A start that fails drops the session; its data stays on disk.
-  const open = (channel: string): Promise<Gateway> => {
-    let session = sessions.get(channel);
-    if (!session) {
-      session = options.open(channel).then((gateway) => {
+  const open = async (channel: string): Promise<Gateway> => {
+    const session = sessions.get(channel);
+    if (!session) return launch(channel);
+    const gateway = await session;
+    if (gateway.status().session !== "unlinked") return gateway;
+    // Another caller may have replaced it during the await.
+    const current = sessions.get(channel);
+    if (current && current !== session) return current;
+    // The old gateway holds the channel's files until it stops.
+    return launch(channel, gateway.stop());
+  };
+
+  const launch = (
+    channel: string,
+    ready: Promise<void> = Promise.resolve()
+  ): Promise<Gateway> => {
+    const session: Promise<Gateway> = ready
+      .then(() => options.open(channel))
+      .then((gateway) => {
         gateway.start().catch((error) => {
-          if (sessions.get(channel) === session) sessions.delete(channel);
+          drop(channel, session);
           logger("error", "A session did not start", {
             event: "gateway_session_failed",
             channel,
@@ -58,10 +73,13 @@ export function createGatewayHost(options: HostOptions): GatewayHost {
         });
         return gateway;
       });
-      sessions.set(channel, session);
-      session.catch(() => sessions.delete(channel));
-    }
+    sessions.set(channel, session);
+    session.catch(() => drop(channel, session));
     return session;
+  };
+
+  const drop = (channel: string, session: Promise<Gateway>): void => {
+    if (sessions.get(channel) === session) sessions.delete(channel);
   };
 
   const statuses = async (): Promise<GatewayStatus[]> => {

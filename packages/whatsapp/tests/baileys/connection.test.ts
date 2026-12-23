@@ -2,6 +2,7 @@ import { DisconnectReason } from "@whiskeysockets/baileys";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { manageConnection } from "../../src/baileys/connection";
 import { ReconnectingBaileysSocket } from "../../src/baileys/reconnecting-socket";
+import { NotLinkedError } from "../../src/transport";
 import { FakeRawSocket, recordingLogger, silentLogger } from "./fixtures";
 
 function newBuildSocket(): {
@@ -144,6 +145,44 @@ describe("Baileys reconnect loop", () => {
     expect(sockets).toHaveLength(2);
 
     sockets[1]!.emitOpen();
+    await expect(connected).resolves.toBeUndefined();
+  });
+
+  test("a pairing nobody scanned ends without more codes", async () => {
+    const proxy = new ReconnectingBaileysSocket();
+    const { buildSocket, sockets } = newBuildSocket();
+
+    const { connected } = manageConnection(
+      buildSocket,
+      proxy,
+      () => {},
+      silentLogger
+    );
+    sockets[0]!.emitQr("code");
+    sockets[0]!.emitClose(DisconnectReason.timedOut);
+
+    await expect(connected).rejects.toBeInstanceOf(NotLinkedError);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sockets).toHaveLength(1);
+  });
+
+  test("a scanned code reconnects until the link opens", async () => {
+    const proxy = new ReconnectingBaileysSocket();
+    const { buildSocket, sockets } = newBuildSocket();
+
+    const { connected } = manageConnection(
+      buildSocket,
+      proxy,
+      () => {},
+      silentLogger
+    );
+    sockets[0]!.emitQr("code");
+    sockets[0]!.emitClose(DisconnectReason.restartRequired);
+    await vi.advanceTimersByTimeAsync(1000);
+    sockets[1]!.emitClose(DisconnectReason.connectionLost);
+    await vi.advanceTimersByTimeAsync(2000);
+    sockets[2]!.emitOpen();
+
     await expect(connected).resolves.toBeUndefined();
   });
 

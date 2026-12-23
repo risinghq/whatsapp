@@ -1,6 +1,7 @@
 import { DisconnectReason } from "@whiskeysockets/baileys";
 import { Boom } from "@hapi/boom";
 import { deliverQr, type Logger, type QrHandler } from "../logger";
+import { NotLinkedError } from "../transport";
 import type { ReconnectingBaileysSocket } from "./reconnecting-socket";
 import type { BaileysSocket } from "./socket-types";
 
@@ -74,11 +75,13 @@ export function manageConnection(
 
   const connected = new Promise<void>((resolve, reject) => {
     const attach = (): void => {
+      let pairing = false;
       const socket = buildSocket();
       proxy.swap(socket);
       socket.ev.on("creds.update", saveCreds);
       socket.ev.on("connection.update", (update) => {
         if (update.qr) {
+          pairing = true;
           logger("info", "QR code generated. Scan with WhatsApp.", {
             event: "whatsapp_qr_generated",
           });
@@ -86,6 +89,7 @@ export function manageConnection(
         }
 
         if (update.connection === "open") {
+          pairing = false;
           reconnectDelayMs = INITIAL_RECONNECT_DELAY_MS;
           logger("info", "WhatsApp client ready", {
             event: "whatsapp_client_ready",
@@ -109,11 +113,16 @@ export function manageConnection(
           const error = update.lastDisconnect?.error;
           const statusCode =
             error instanceof Boom ? error.output.statusCode : undefined;
-          const fatal =
+          // A scanned code closes with restartRequired. After any other close a
+          // new socket would only show more codes, without end.
+          const unscanned =
+            pairing && statusCode !== DisconnectReason.restartRequired;
+          const revoked =
             statusCode !== undefined &&
             FATAL_DISCONNECT_REASONS.has(statusCode);
+          const fatal = revoked || unscanned;
 
-          logger(fatal ? "error" : "warn", "WhatsApp disconnected", {
+          logger(revoked ? "error" : "warn", "WhatsApp disconnected", {
             event: "whatsapp_disconnected",
             reason: error?.message,
             statusCode,
@@ -121,7 +130,10 @@ export function manageConnection(
           });
 
           if (fatal) {
-            const reason = error ?? new Error("WhatsApp connection closed");
+            const reason =
+              unscanned && !revoked
+                ? new NotLinkedError()
+                : (error ?? new Error("WhatsApp connection closed"));
             if (settled) {
               onFatalClose?.(reason);
             } else {

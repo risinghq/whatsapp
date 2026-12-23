@@ -80,7 +80,8 @@ export type CallResult =
 
 export interface GatewayStatus {
   readonly channel: string;
-  readonly session: "starting" | "open" | "reconnecting" | "ended";
+  // "unlinked": nobody scanned the code. POST /v1/sessions shows new ones.
+  readonly session: "starting" | "open" | "reconnecting" | "unlinked" | "ended";
   // The pairing code while the account is not linked. It grants access to the
   // account: show it only to an operator.
   readonly qr: string | null;

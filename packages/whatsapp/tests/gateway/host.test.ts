@@ -6,7 +6,7 @@ import {
 } from "../../src/gateway";
 import { createRemoteTransport } from "../../src/remote";
 import { openDatabase } from "../../src/sqlite";
-import type { Inbound } from "../../src/transport";
+import { NotLinkedError, type Inbound } from "../../src/transport";
 import { FakeTransport } from "../../src/transport/fake";
 
 const API_TOKEN = "a".repeat(32);
@@ -223,5 +223,65 @@ describe("a host of sessions", () => {
 
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject({ session: "starting" });
+  });
+
+  test("a number nobody links waits until it is asked for again", async () => {
+    const stopped: string[] = [];
+    class UnscannedTransport extends FakeTransport {
+      override start(): Promise<void> {
+        return Promise.reject(new NotLinkedError());
+      }
+      override async stop(): Promise<void> {
+        stopped.push(this.channel);
+      }
+    }
+    const opened: FakeTransport[] = [];
+    const host = createGatewayHost({
+      apiToken: API_TOKEN,
+      logger: () => {},
+      known: () => [],
+      forget: async () => {},
+      open: async (channel) => {
+        const Account = opened.length ? FakeTransport : UnscannedTransport;
+        const transport = new Account({ channel, accepts: ["text"] });
+        opened.push(transport);
+        return createGateway({
+          transport,
+          db: openDatabase(":memory:"),
+          apiToken: API_TOKEN,
+          eventSecret: EVENT_SECRET,
+          eventsUrl: "http://client.test/events",
+          logger: () => {},
+          qr: () => "expired",
+          post: async () => new Response("ok"),
+        });
+      },
+    });
+    const create = () =>
+      host.fetch(
+        new Request("http://host.test/v1/sessions", {
+          method: "POST",
+          headers: auth,
+          body: JSON.stringify({ channel: "shop-1" }),
+        })
+      );
+    const status = async () => {
+      const response = await host.fetch(
+        new Request("http://host.test/v1/sessions/shop-1/status", {
+          headers: auth,
+        })
+      );
+      return response.json();
+    };
+
+    await create();
+    expect(await status()).toMatchObject({ session: "unlinked", qr: null });
+    expect(opened).toHaveLength(1);
+
+    await Promise.all([create(), create()]);
+
+    expect(await status()).toMatchObject({ session: "open" });
+    expect(opened).toHaveLength(2);
+    expect(stopped).toEqual(["shop-1"]);
   });
 });
