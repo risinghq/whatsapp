@@ -11,6 +11,7 @@ import type { Boom } from "@hapi/boom";
 import type {
   ChatRef,
   Contacts,
+  DeliveryStatus,
   DownloadedMedia,
   GroupAdmin,
   GroupManagement,
@@ -65,6 +66,13 @@ const GROUP_INFO_TTL_MS = 10 * 60_000;
 const TYPING_STATES: Partial<
   Record<string, "composing" | "recording" | "paused">
 > = { composing: "composing", recording: "recording", paused: "paused" };
+// A played voice note has been read. Baileys sends these for direct chats only;
+// a group reports each member apart.
+const RECEIPTS: ReadonlyMap<unknown, DeliveryStatus> = new Map([
+  [proto.WebMessageInfo.Status.DELIVERY_ACK, "delivered"],
+  [proto.WebMessageInfo.Status.READ, "read"],
+  [proto.WebMessageInfo.Status.PLAYED, "read"],
+]);
 const NO_VISIBLE_PICTURE = new Set<unknown>([404, 401]);
 
 export interface BaileysTransportDeps {
@@ -86,6 +94,7 @@ export class BaileysTransport implements Transport {
   private sink?: (event: Inbound) => Promise<void>;
   private listeners?: {
     upsert: SocketListener<"messages.upsert">;
+    receipts: SocketListener<"messages.update">;
     history: SocketListener<"messaging-history.set">;
     contacts: SocketListener<"contacts.upsert">;
     updates: SocketListener<"contacts.update">;
@@ -116,12 +125,14 @@ export class BaileysTransport implements Transport {
     this.sink = sink;
     this.listeners = {
       upsert: (event) => this.track(this.receive(event)),
+      receipts: (updates) => this.track(this.reportReceipts(updates)),
       history: (event) => this.receiveHistory(event),
       contacts: (entries) => this.track(this.reportContacts(entries)),
       updates: (entries) => this.track(this.reportContacts(entries)),
       presence: (update) => this.track(this.reportPresence(update)),
     };
     socket.ev.on("messages.upsert", this.listeners.upsert);
+    socket.ev.on("messages.update", this.listeners.receipts);
     socket.ev.on("messaging-history.set", this.listeners.history);
     socket.ev.on("contacts.upsert", this.listeners.contacts);
     socket.ev.on("contacts.update", this.listeners.updates);
@@ -149,6 +160,7 @@ export class BaileysTransport implements Transport {
     if (this.listeners) {
       const { ev } = this.deps.socket;
       ev.off("messages.upsert", this.listeners.upsert);
+      ev.off("messages.update", this.listeners.receipts);
       ev.off("messaging-history.set", this.listeners.history);
       ev.off("contacts.upsert", this.listeners.contacts);
       ev.off("contacts.update", this.listeners.updates);
@@ -340,6 +352,17 @@ export class BaileysTransport implements Transport {
       if (state) {
         await this.emit({ kind: "typing", chat, user: userRef(jid), state });
       }
+    }
+  }
+
+  private async reportReceipts(
+    updates: SocketEvents["messages.update"]
+  ): Promise<void> {
+    for (const { key, update } of updates) {
+      const status = RECEIPTS.get(update.status);
+      if (!status || !key.fromMe || !key.remoteJid) continue;
+      const chat = chatRef(this.channel, key.remoteJid);
+      await this.emit({ kind: "status", ref: messageRef(chat, key), status });
     }
   }
 
