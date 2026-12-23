@@ -24,6 +24,10 @@ curl -H "authorization: Bearer $GATEWAY_API_TOKEN" \
 WhatsApp under Linked devices. The [variables](configuration.md#gateway) set the
 address and secrets.
 
+WhatsApp stops sending codes after a few minutes. If nobody scanned one, the
+session becomes `unlinked` and waits. Create the same channel again to get new
+codes.
+
 ## Client
 
 ```ts
@@ -51,7 +55,7 @@ token grants full use of every account.
 | ------------------------------------------ | ----------------------------------------------------- |
 | `GET /healthz`                             | 200 with the session count. Needs no token.           |
 | `GET /v1/sessions`                         | The status of every session.                          |
-| `POST /v1/sessions`                        | Opens a session for `{channel}`. 201 new, 200 known.  |
+| `POST /v1/sessions`                        | Opens or relinks `{channel}`. 201 new, 200 known.     |
 | `DELETE /v1/sessions/<channel>`            | Stops the session and deletes its data.               |
 | `GET /v1/sessions/<channel>/status`        | Session state, pairing code, and undelivered events.  |
 | `POST /v1/sessions/<channel>/send`         | Sends one message.                                    |

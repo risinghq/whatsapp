@@ -106,6 +106,15 @@ export interface Contact {
   readonly pushName?: string;
 }
 
+// start() rejects with this when a pairing code was shown and nobody scanned it.
+export class NotLinkedError extends Error {
+  override readonly name = "NotLinkedError";
+
+  constructor() {
+    super("Nobody scanned the pairing code");
+  }
+}
+
 export type DeliveryStatus = "sent" | "delivered" | "read" | "failed";
 
 export type Inbound =

@@ -5,7 +5,12 @@ import { z } from "zod";
 import { readBody, sameText } from "../http";
 import type { DatabaseSync } from "../sqlite";
 import { encodeJson, decodeJson } from "../transport/json";
-import type { Logger, MediaRef, Transport } from "../transport";
+import {
+  NotLinkedError,
+  type Logger,
+  type MediaRef,
+  type Transport,
+} from "../transport";
 import { Sends } from "./sends";
 import { Spool, type Post } from "./spool";
 import {
@@ -90,7 +95,10 @@ export function createGateway(options: GatewayOptions): Gateway {
   const status = (): GatewayStatus => ({
     channel: transport.channel,
     session,
-    qr: session === "open" ? null : (options.qr?.() ?? null),
+    qr:
+      session === "open" || session === "unlinked"
+        ? null
+        : (options.qr?.() ?? null),
     self: transport.groups?.self() ?? null,
     ...spool.counts(),
   });
@@ -193,13 +201,19 @@ export function createGateway(options: GatewayOptions): Gateway {
     async start() {
       // What a previous run could not deliver goes first.
       void spool.deliver();
-      await transport.start(async (event) => {
-        if (event.kind === "typing") return spool.notify(event);
-        spool.add(event);
-        if (event.kind !== "session") return;
-        session = event.state;
-        if (session === "ended") options.onSessionEnded?.();
-      });
+      try {
+        await transport.start(async (event) => {
+          if (event.kind === "typing") return spool.notify(event);
+          spool.add(event);
+          if (event.kind !== "session") return;
+          session = event.state;
+          if (session === "ended") options.onSessionEnded?.();
+        });
+      } catch (error) {
+        if (!(error instanceof NotLinkedError)) throw error;
+        session = "unlinked";
+        return;
+      }
       if (session === "starting") session = "open";
     },
 
