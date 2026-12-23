@@ -1,5 +1,6 @@
 import { Boom } from "@hapi/boom";
-import { describe, expect, test } from "vitest";
+import { proto } from "@whiskeysockets/baileys";
+import { describe, expect, test, vi } from "vitest";
 import { MessageStore } from "../../src/baileys/message-store";
 import { BaileysTransport } from "../../src/baileys/transport";
 import type { ChatRef, Contact, Inbound } from "../../src/transport";
@@ -40,6 +41,38 @@ async function connect(ignored: readonly string[] = []) {
     groups: transport.groupManagement,
   };
 }
+
+describe("receipts", () => {
+  test("reports how far a message this account sent has got", async () => {
+    const { socket, events } = await connect();
+    const receipt = (id: string, status: number, fromMe = true) => ({
+      key: { remoteJid: "51911111111@s.whatsapp.net", id, fromMe },
+      update: { status },
+    });
+    const { SERVER_ACK, DELIVERY_ACK, READ, PLAYED } =
+      proto.WebMessageInfo.Status;
+
+    socket.emit("messages.update", [
+      receipt("a", SERVER_ACK),
+      receipt("a", DELIVERY_ACK),
+      receipt("a", READ),
+      receipt("voice", PLAYED),
+      receipt("theirs", READ, false),
+    ]);
+
+    await vi.waitFor(() =>
+      expect(
+        events.map(
+          (event) => event.kind === "status" && [event.ref.id, event.status]
+        )
+      ).toEqual([
+        ["a", "delivered"],
+        ["a", "read"],
+        ["voice", "read"],
+      ])
+    );
+  });
+});
 
 describe("presence", () => {
   test("reports who is typing in a chat and ignores plain availability", async () => {

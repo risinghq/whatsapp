@@ -32,6 +32,7 @@ export class ReconnectingBaileysSocket implements BaileysSocket {
   private current?: BaileysSocket;
   private readonly listeners: Listeners = {
     "messages.upsert": new Set(),
+    "messages.update": new Set(),
     "messaging-history.set": new Set(),
     "contacts.upsert": new Set(),
     "contacts.update": new Set(),
@@ -60,6 +61,7 @@ export class ReconnectingBaileysSocket implements BaileysSocket {
   swap(next: BaileysSocket): void {
     this.current = next;
     this.attach(next, "messages.upsert");
+    this.attach(next, "messages.update");
     this.attach(next, "messaging-history.set");
     this.attach(next, "contacts.upsert");
     this.attach(next, "contacts.update");

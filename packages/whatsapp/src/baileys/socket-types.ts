@@ -15,6 +15,7 @@ export interface MessagesUpsertEvent {
 
 export interface SocketEvents {
   "messages.upsert": MessagesUpsertEvent;
+  "messages.update": BaileysEventMap["messages.update"];
   "messaging-history.set": Pick<
     BaileysEventMap["messaging-history.set"],
     "messages"
