@@ -98,24 +98,42 @@ export async function toMessage(
           },
         },
       };
-    case "template":
+    case "template": {
+      const components = templateComponents(content);
       return {
         type: "template",
         template: {
           name: content.name,
           language: { code: content.language },
-          components: content.values.length
-            ? [
-                {
-                  type: "body",
-                  parameters: content.values.map((text) => ({
-                    type: "text",
-                    text,
-                  })),
-                },
-              ]
-            : undefined,
+          components: components.length ? components : undefined,
         },
       };
+    }
   }
+}
+
+function templateComponents({
+  values,
+  button,
+}: Extract<Outgoing, { kind: "template" }>) {
+  const components: Record<string, unknown>[] = [];
+
+  if (values.length) {
+    components.push({
+      type: "body",
+      parameters: values.map((text) => ({ type: "text", text })),
+    });
+  }
+
+  // Meta sends a copy-code button as a "url" button too.
+  if (button !== undefined) {
+    components.push({
+      type: "button",
+      sub_type: "url",
+      index: "0",
+      parameters: [{ type: "text", text: button }],
+    });
+  }
+
+  return components;
 }

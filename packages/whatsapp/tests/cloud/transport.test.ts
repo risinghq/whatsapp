@@ -299,6 +299,31 @@ describe("cloud sends", () => {
         },
       },
     ],
+    [
+      {
+        kind: "template",
+        name: "codigo",
+        language: "es",
+        values: ["482913"],
+        button: "482913",
+      },
+      {
+        type: "template",
+        template: {
+          name: "codigo",
+          language: { code: "es" },
+          components: [
+            { type: "body", parameters: [{ type: "text", text: "482913" }] },
+            {
+              type: "button",
+              sub_type: "url",
+              index: "0",
+              parameters: [{ type: "text", text: "482913" }],
+            },
+          ],
+        },
+      },
+    ],
   ])("sends %o in Graph's shape", async (content, body) => {
     const { transport, calls } = await started();
 
