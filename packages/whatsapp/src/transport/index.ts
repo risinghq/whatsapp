@@ -189,6 +189,9 @@ export type Outgoing =
       readonly name: string;
       readonly language: string;
       readonly values: readonly string[];
+      // The variable of the template's first button: the end of its link, or
+      // the code that a copy-code button copies.
+      readonly button?: string;
     };
 
 export type OutgoingKind = Outgoing["kind"];
