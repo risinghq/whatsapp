@@ -38,6 +38,7 @@ function lane(event: Inbound): string {
     case "own-message":
       return `chat:${event.message.chat.id}`;
     case "status":
+    case "dismissed":
       return `chat:${event.ref.chat.id}`;
     case "contact":
       return `contact:${event.contact.user.id}`;

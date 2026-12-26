@@ -6,7 +6,7 @@ import {
   BaileysTransport,
   type BaileysTransportDeps,
 } from "../../src/baileys/transport";
-import type { Message } from "../../src/transport";
+import type { Inbound, Message } from "../../src/transport";
 import { FakeBaileysSocket, silentLogger } from "./fixtures";
 
 const GROUP = "120363000000000000@g.us";
@@ -35,12 +35,14 @@ function createTransport(
 async function createReceiving() {
   const socket = new FakeBaileysSocket();
   const store = new MessageStore();
+  const events: Inbound[] = [];
   const received: Message[] = [];
   const transport = createTransport(socket, { store });
   await transport.start(async (event) => {
+    events.push(event);
     if (event.kind === "message") received.push(event.message);
   });
-  return { socket, store, transport, received };
+  return { socket, store, transport, events, received };
 }
 
 function text(key: WAMessage["key"], body = "!ping"): WAMessage {
@@ -353,4 +355,41 @@ describe("a message that stayed unreadable", () => {
     expect(socket.resendRequests).toHaveLength(1);
     await transport.stop();
   });
+
+  test.each([
+    ["a deletion notice", { protocolMessage: { type: 0 } }, ["dismissed"]],
+    [
+      "a reaction",
+      { reactionMessage: { key: { id: "b" }, text: "👍" } },
+      ["dismissed", "message"],
+    ],
+  ])(
+    "is dismissed, and not asked for again, when it was %s",
+    async (_name, message, expected) => {
+      vi.useFakeTimers();
+      const { socket, transport, events } = await createReceiving();
+      const key = { remoteJid: DIRECT, id: "a" };
+      const copy = { key, message };
+
+      await socket.deliverRaw({
+        key,
+        messageStubType: proto.WebMessageInfo.StubType.CIPHERTEXT,
+      });
+      events.length = 0;
+      await socket.deliverRaw(copy);
+      await vi.advanceTimersByTimeAsync(RESEND_INTERVAL_MS);
+
+      expect(events.map((event) => event.kind)).toEqual(expected);
+      expect(events[0]).toMatchObject({
+        ref: { id: "a", chat: { id: DIRECT } },
+      });
+      expect(socket.resendRequests).toEqual([]);
+
+      await socket.deliverRaw(copy);
+      expect(events.filter((event) => event.kind === "dismissed")).toHaveLength(
+        1
+      );
+      await transport.stop();
+    }
+  );
 });
