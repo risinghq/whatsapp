@@ -162,12 +162,17 @@ function mediaRef(
   };
 }
 
+function sourceType(value: string | null | undefined): Referral["sourceType"] {
+  return value === "ad" || value === "post" ? value : undefined;
+}
+
 function referral(
   context: proto.IContextInfo | undefined
 ): Referral | undefined {
   const ad = context?.externalAdReply;
   if (!ad) return undefined;
   return {
+    sourceType: sourceType(ad.sourceType),
     sourceId: ad.sourceId ?? undefined,
     sourceUrl: ad.sourceUrl ?? undefined,
     headline: ad.title ?? undefined,

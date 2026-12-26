@@ -79,6 +79,8 @@ const message = z.object({
     .optional(),
   referral: z
     .object({
+      // A kind Meta adds later must not reject the whole message.
+      source_type: z.enum(["ad", "post"]).optional().catch(undefined),
       source_id: z.string().optional(),
       source_url: z.string().optional(),
       headline: z.string().optional(),
@@ -254,6 +256,7 @@ function toMessage(
         ? "once"
         : undefined,
     referral: raw.referral && {
+      sourceType: raw.referral.source_type,
       sourceId: raw.referral.source_id,
       sourceUrl: raw.referral.source_url,
       headline: raw.referral.headline,
