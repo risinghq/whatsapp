@@ -315,6 +315,22 @@ describe("what a message holds", () => {
 
     expect(message?.referral?.clickId).toBe("click");
   });
+
+  test.each([
+    ["ad", "ad"],
+    ["post", "post"],
+    ["something-new", undefined],
+  ])("reads a referral from %s as %s", async (sourceType, expected) => {
+    const message = await receive({
+      extendedTextMessage: {
+        text: "info",
+        contextInfo: { externalAdReply: { sourceId: "1", sourceType } },
+      },
+    });
+
+    expect(message?.referral?.sourceId).toBe("1");
+    expect(message?.referral?.sourceType).toBe(expected);
+  });
 });
 
 describe("a message that stayed unreadable", () => {

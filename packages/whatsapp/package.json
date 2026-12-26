@@ -1,6 +1,6 @@
 {
   "name": "@risinghq/whatsapp",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "description": "WhatsApp bot core with Baileys and Cloud API transports",
   "license": "MIT",
   "author": "totallynotdavid",

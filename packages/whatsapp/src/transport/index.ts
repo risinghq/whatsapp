@@ -48,6 +48,8 @@ export interface MediaRef {
 }
 
 export interface Referral {
+  // A post opens a chat the way an ad does. Absent when the backend did not say.
+  readonly sourceType?: "ad" | "post";
   readonly sourceId?: string;
   readonly sourceUrl?: string;
   readonly headline?: string;
