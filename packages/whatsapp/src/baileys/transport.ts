@@ -38,7 +38,9 @@ import { toContact } from "./contacts";
 import { createGroupManagement } from "./group-management";
 import { findMember, phoneJid } from "./group-members";
 import {
+  addsMessage,
   isConversation,
+  isUndecrypted,
   messageKey,
   messageRef,
   resolveUser,
@@ -428,18 +430,33 @@ export class BaileysTransport implements Transport {
     const handled = messages
       .filter((_, index) => verdicts[index])
       .map((raw) => {
+        const dismissed = this.dismisses(raw);
         this.deps.store.record(raw);
         const quoted = buildQuotedMessage(
           raw.key.remoteJid ?? "",
           extractContextInfo(raw.message)
         );
         if (quoted) this.deps.store.recordIfAbsent(quoted);
-        if (!isConversation(raw)) return undefined;
         this.followUnreadable(raw);
 
-        return this.track(this.deliver(raw));
+        return this.track(this.report(raw, dismissed));
       });
     await Promise.all(handled);
+  }
+
+  // The stored copy tells, so this holds after a restart too.
+  private dismisses(raw: WAMessage): boolean {
+    if (!raw.message || addsMessage(raw)) return false;
+    const earlier = this.deps.store.get(raw.key.id ?? "");
+    return earlier !== undefined && isUndecrypted(earlier);
+  }
+
+  private async report(raw: WAMessage, dismissed: boolean): Promise<void> {
+    if (dismissed) {
+      const chat = chatRef(this.channel, raw.key.remoteJid ?? "");
+      await this.emit({ kind: "dismissed", ref: messageRef(chat, raw.key) });
+    }
+    if (isConversation(raw)) await this.deliver(raw);
   }
 
   private track(run: Promise<void>): Promise<void> {
@@ -486,7 +503,7 @@ export class BaileysTransport implements Transport {
 
   private followUnreadable(raw: WAMessage): void {
     if (raw.message) this.resends.resolve(raw.key.id ?? "");
-    else if (!raw.key.fromMe) this.resends.track(raw);
+    else if (isConversation(raw) && !raw.key.fromMe) this.resends.track(raw);
   }
 
   private async deliver(raw: WAMessage, history?: true): Promise<void> {

@@ -199,11 +199,17 @@ function contentKind(
   return CONTENT_KINDS.get(key) ?? "unsupported";
 }
 
-function isUndecrypted(raw: WAMessage): boolean {
+export function isUndecrypted(raw: WAMessage): boolean {
   return (
     !raw.message &&
     raw.messageStubType === proto.WebMessageInfo.StubType.CIPHERTEXT
   );
+}
+
+// False also for a reaction, which marks another message instead of adding one.
+export function addsMessage(raw: WAMessage): boolean {
+  const type = getContentType(unwrapContent(raw.message));
+  return isConversation(raw) && type !== "reactionMessage";
 }
 
 // False for status broadcasts, channels, reactions, edits and the other

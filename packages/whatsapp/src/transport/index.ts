@@ -92,8 +92,9 @@ export interface Message {
   readonly quoted?: QuotedMessage;
   readonly forwarded?: "once" | "many";
   readonly referral?: Referral;
-  // The backend delivered a message it could not decrypt or understand. A
-  // readable copy may follow under the same id.
+  // The backend delivered a message it could not decrypt, or that WhatsApp only
+  // gives to the phone, such as one sent from an ad. A readable copy usually
+  // follows under the same id, or a `dismissed` event.
   readonly unreadable?: boolean;
   // Old messages the backend replayed when the account was linked. They are
   // for records, not for answering.
@@ -128,6 +129,9 @@ export type Inbound =
       readonly ref: MessageRef;
       readonly status: DeliveryStatus;
     }
+  // The readable copy of an `unreadable` message came, and it is not a message:
+  // an edit or deletion notice, or a reaction. Forget the unreadable one.
+  | { readonly kind: "dismissed"; readonly ref: MessageRef }
   // Carries only the fields the backend reported; keep what an earlier one said.
   | { readonly kind: "contact"; readonly contact: Contact }
   // Someone is typing, or recording a voice note, in a chat. Not durable: a
