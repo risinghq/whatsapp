@@ -49,11 +49,11 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/server": "^2.5.0",
-    "@whiskeysockets/baileys": "7.2.2"
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@whiskeysockets/baileys": "7.2.4"
   },
   "peerDependencies": {
-    "@modelcontextprotocol/server": "^2.5.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@whiskeysockets/baileys": "^7.2.2",
     "vitest": ">=5"
   },
