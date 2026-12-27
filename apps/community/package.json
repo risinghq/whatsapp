@@ -13,11 +13,11 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.21.0",
+    "@anthropic-ai/sdk": "^1.23.0",
     "@myriaddreamin/typst-ts-node-compiler": "^0.7.0",
     "@resvg/resvg-js": "^2.6.2",
     "@risinghq/whatsapp": "workspace:*",
-    "@whiskeysockets/baileys": "7.2.2",
+    "@whiskeysockets/baileys": "7.2.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
